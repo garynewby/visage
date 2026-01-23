@@ -14,6 +14,14 @@ project(visage VERSION 0.1.0)
 if (APPLE)
   enable_language(OBJC)
   enable_language(OBJCXX)
+  
+  # Set iOS deployment target to 13.0 for std::filesystem support
+  if (CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # Always set iOS deployment target to 13.0 (required for std::filesystem)
+    # Note: CMAKE_OSX_DEPLOYMENT_TARGET might be inherited from macOS builds,
+    # so we always override it for iOS builds
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum iOS deployment target" FORCE)
+  endif()
 endif ()
 
 option(VISAGE_AMALGAMATED_BUILD "Compile sources together" ON)

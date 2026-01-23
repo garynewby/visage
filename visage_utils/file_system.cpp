@@ -32,6 +32,10 @@
 #elif VISAGE_MAC
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
+#elif VISAGE_IOS
+// iOS-specific implementations are in ios/file_system_ios.mm
+#include <dlfcn.h>
+#include <mach-o/dyld.h>
 #else
 #include <cstdlib>
 #include <dlfcn.h>
@@ -141,6 +145,15 @@ namespace visage {
 
     path[size] = '\0';
     return std::filesystem::canonical(path);
+#elif VISAGE_IOS
+    static constexpr int kMaxPathLength = 1 << 14;
+    char path[kMaxPathLength];
+    uint32_t size = kMaxPathLength - 1;
+    if (_NSGetExecutablePath(path, &size))
+      return {};
+
+    path[size] = '\0';
+    return std::filesystem::canonical(path);
 #else
     static constexpr int kMaxPathLength = 1 << 14;
     char path[kMaxPathLength];
@@ -164,6 +177,9 @@ namespace visage {
     return path;
 #elif VISAGE_MAC
     return "~/Library";
+#elif VISAGE_IOS
+    // iOS implementation in ios/file_system_ios.mm
+    return {};
 #elif VISAGE_LINUX
     return xdgFolder("XDG_DATA_HOME", "~/.config");
 #else
@@ -182,6 +198,9 @@ namespace visage {
     return path;
 #elif VISAGE_MAC
     return "~/Documents";
+#elif VISAGE_IOS
+    // iOS implementation in ios/file_system_ios.mm
+    return {};
 #elif VISAGE_LINUX
     return xdgFolder("XDG_DOCUMENTS_DIR", "~/Documents");
 #else

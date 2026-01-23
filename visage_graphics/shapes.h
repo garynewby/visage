@@ -501,6 +501,11 @@ namespace visage {
     static const EmbeddedFile& vertexShader();
     static const EmbeddedFile& fragmentShader();
 
+    static void* taggedPointer(void* pointer, int tag) {
+      uintptr_t int_value = reinterpret_cast<uintptr_t>(pointer);
+      return reinterpret_cast<void*>(int_value | (uintptr_t(tag) & 3));
+    }
+
     GraphFillWrapper(const ClampBounds& clamp, const PackedBrush* brush, float x, float y, float width,
                      float height, float center, const GraphData& graph_data, ImageAtlas* data_atlas) :
         Primitive(taggedPointer(data_atlas, 1), clamp, brush, x, y, width, height),
