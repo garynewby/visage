@@ -24,7 +24,6 @@
 #include "visage_ui/frame.h"
 
 #include <regex>
-#include <cstdio>
 
 namespace visage {
   WindowEventHandler::WindowEventHandler(ApplicationEditor* editor, Frame* frame) :
@@ -82,9 +81,7 @@ namespace visage {
 
   void WindowEventHandler::handleResized(int width, int height) {
     VISAGE_ASSERT(width >= 0 && height >= 0);
-    printf("WindowEventHandler::handleResized: %d x %d\n", width, height);
     content_frame_->setNativeBounds(0, 0, width, height);
-    printf("After setNativeBounds: content_frame size: %d x %d\n", content_frame_->width(), content_frame_->height());
     content_frame_->redraw();
   }
 
@@ -291,25 +288,7 @@ namespace visage {
     MouseEvent mouse_event = buttonMouseEvent(button_id, x, y, button_state, modifiers);
     mouse_event.repeat_click_count = repeat;
 
-    // Debug: Print coordinates and hit test result
-    printf("handleMouseDown: pixel=(%d, %d), logical=(%.2f, %.2f)\n", 
-           x, y, mouse_event.window_position.x, mouse_event.window_position.y);
-    printf("Expected knob1 center: logical=(80, 180)\n");
-    printf("Content frame size: %d x %d\n", content_frame_->width(), content_frame_->height());
-
     mouse_down_frame_ = content_frame_->frameAtPoint(mouse_event.window_position);
-    
-    if (mouse_down_frame_) {
-      printf("Hit frame found: bounds=(%d, %d, %d, %d), posInWindow=(%.2f, %.2f)\n",
-             mouse_down_frame_->x(), mouse_down_frame_->y(),
-             mouse_down_frame_->width(), mouse_down_frame_->height(),
-             mouse_down_frame_->positionInWindow().x, mouse_down_frame_->positionInWindow().y);
-    } else {
-      printf("No frame found at point!\n");
-      // Debug: check all children
-      printf("Content frame has %zu children\n", content_frame_->children().size());
-    }
-    
     temporary_frame_ = mouse_down_frame_;
     while (temporary_frame_ && !temporary_frame_->acceptsKeystrokes())
       temporary_frame_ = temporary_frame_->parent();
@@ -325,7 +304,6 @@ namespace visage {
     if (mouse_down_frame_) {
       mouse_event.position = mouse_event.window_position - mouse_down_frame_->positionInWindow();
       mouse_event.event_frame = mouse_down_frame_;
-      printf("Sending mouseDown to frame: position=(%.2f, %.2f)\n", mouse_event.position.x, mouse_event.position.y);
       mouse_down_frame_->processMouseDown(mouse_event);
     }
   }
