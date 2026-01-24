@@ -181,12 +181,24 @@ namespace visage {
   self.framebufferOnly = YES;
   self.preferredFramesPerSecond = 120;
   self.multipleTouchEnabled = YES;
+  self.userInteractionEnabled = YES;  // Ensure view can receive touch events
 
   return self;
 }
 
 - (BOOL)canBecomeFirstResponder {
   return YES;
+}
+
+- (UIView*)hitTest:(CGPoint)point withEvent:(UIEvent*)event {
+  // Ensure this view receives touch events when embedded
+  // Point is already in this view's coordinate system
+  if (self.userInteractionEnabled && !self.hidden && self.alpha > 0.01) {
+    if ([self pointInside:point withEvent:event]) {
+      return [super hitTest:point withEvent:event];
+    }
+  }
+  return nil;
 }
 
 - (void)layoutSubviews {
@@ -203,8 +215,10 @@ namespace visage {
 
 - (visage::Point)touchPosition:(UITouch*)touch {
   CGPoint location = [touch locationInView:self];
-  CGFloat view_height = self.frame.size.height;
-  return visage::Point(location.x, view_height - location.y) * self.visage_window->dpiScale();
+  CGFloat view_height = self.bounds.size.height;
+  CGFloat scale = self.contentScaleFactor;
+  visage::Point pixel_point(location.x * scale, (location.y) * scale);
+  return pixel_point;
 }
 
 - (int)keyboardModifiers {
@@ -219,8 +233,10 @@ namespace visage {
     return;
 
   visage::Point point = [self touchPosition:touch];
+  // Mark as touch event: kMouseButtonLeft | kMouseButtonTouch
+  int button_state = visage::kMouseButtonLeft | visage::kMouseButtonTouch;
   self.visage_window->handleMouseDown(visage::kMouseButtonLeft, point.x, point.y,
-                                      visage::kMouseButtonLeft, [self keyboardModifiers]);
+                                      button_state, [self keyboardModifiers]);
 }
 
 - (void)touchesMoved:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
@@ -229,7 +245,8 @@ namespace visage {
     return;
 
   visage::Point point = [self touchPosition:touch];
-  int button_state = visage::kMouseButtonLeft; // Touch is active
+  // Mark as touch event: kMouseButtonLeft | kMouseButtonTouch
+  int button_state = visage::kMouseButtonLeft | visage::kMouseButtonTouch;
   self.visage_window->handleMouseMove(point.x, point.y, button_state, [self keyboardModifiers]);
 }
 
@@ -358,6 +375,9 @@ namespace visage {
     view_delegate_ = [[VisageAppViewDelegate alloc] initWithWindow:this];
     view_.delegate = view_delegate_;
     view_.allow_quit = true;
+    
+    // Set view's contentScaleFactor to match dpiScale for proper coordinate conversion
+    view_.contentScaleFactor = scale;
 
     createWindow();
     NativeWindowLookup::instance().addWindow(this);
@@ -366,19 +386,31 @@ namespace visage {
   WindowIOS::WindowIOS(int width, int height, float scale, void* parent_handle) :
       Window(width, height) {
     parent_view_ = (__bridge UIView*)parent_handle;
-    CGRect view_frame = CGRectMake(0.0f, 0.0f, width / scale, height / scale);
+    
+    float screen_scale = [UIScreen mainScreen].scale;
+    setDpiScale(screen_scale);
+    
+    // Use parent view's bounds for embedded view to ensure proper touch handling
+    CGRect parent_bounds = parent_view_.bounds;
+    CGRect view_frame = CGRectMake(0.0f, 0.0f, parent_bounds.size.width, parent_bounds.size.height);
 
     view_ = [[VisageAppView alloc] initWithFrame:view_frame inWindow:this];
     view_delegate_ = [[VisageAppViewDelegate alloc] initWithWindow:this];
     view_.delegate = view_delegate_;
     view_.allow_quit = false;
     
+    // Set view's contentScaleFactor to match dpiScale for proper coordinate conversion
+    view_.contentScaleFactor = screen_scale;
+    
     // Set up autoresizing for embedded view to fill parent
     view_.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     
+    // Ensure view can receive touches and is on top
+    view_.userInteractionEnabled = YES;
     [parent_view_ addSubview:view_];
+    [parent_view_ bringSubviewToFront:view_];
 
-    setDpiScale([UIScreen mainScreen].scale);
+    // Initialize window size - convert view frame from points to pixels
     int client_width = std::round(view_frame.size.width * dpiScale());
     int client_height = std::round(view_frame.size.height * dpiScale());
     handleResized(client_width, client_height);
@@ -446,11 +478,16 @@ namespace visage {
     float w = width / dpiScale();
     float h = height / dpiScale();
 
-    view_.frame = CGRectMake(0, 0, w, h);
-    if (parent_view_ == nullptr && window_handle_) {
-      window_handle_.frame = CGRectMake(last_content_rect_.origin.x, last_content_rect_.origin.y, w, h);
+    if (parent_view_ != nullptr) {
+      // For embedded views, match parent's bounds to ensure proper touch handling
+      CGRect parent_bounds = parent_view_.bounds;
+      view_.frame = CGRectMake(0, 0, parent_bounds.size.width, parent_bounds.size.height);
+    } else {
+      view_.frame = CGRectMake(0, 0, w, h);
+      if (window_handle_) {
+        window_handle_.frame = CGRectMake(last_content_rect_.origin.x, last_content_rect_.origin.y, w, h);
+      }
     }
-    // For embedded views, autoresizingMask will handle resizing automatically
   }
 
   void WindowIOS::show() {
@@ -460,7 +497,12 @@ namespace visage {
 
       [window_handle_ makeKeyAndVisible];
     } else {
+      // Ensure embedded view matches parent bounds and can receive touches
+      CGRect parent_bounds = parent_view_.bounds;
+      view_.frame = CGRectMake(0, 0, parent_bounds.size.width, parent_bounds.size.height);
       view_.hidden = NO;
+      view_.userInteractionEnabled = YES;
+      [parent_view_ bringSubviewToFront:view_];
     }
     notifyShow();
   }

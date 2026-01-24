@@ -48,8 +48,11 @@ namespace visage {
     VISAGE_ASSERT(width >= 0 && height >= 0);
     client_width_ = width;
     client_height_ = height;
+    printf("Window::handleResized: %d x %d, event_handler_=%p\n", width, height, event_handler_);
     if (event_handler_)
       event_handler_->handleResized(width, height);
+    else
+      printf("Window::handleResized: event_handler_ is NULL!\n");
   }
 
   void Window::handleAdjustResize(int* width, int* height, bool horizontal_resize, bool vertical_resize) {
