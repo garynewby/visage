@@ -61,7 +61,7 @@ namespace visage {
     bool requestAllToClose() const {
       bool result = true;
       for (auto& window : native_window_lookup_) {
-        if (!window.second->closeRequested())
+        if (!window.second->handleCloseRequested())
           result = false;
       }
       return result;
@@ -504,7 +504,7 @@ namespace visage {
       view_.userInteractionEnabled = YES;
       [parent_view_ bringSubviewToFront:view_];
     }
-    notifyShow();
+    handleWindowShown();
   }
 
   void WindowIOS::showMaximized() {
@@ -517,16 +517,16 @@ namespace visage {
     view_.frame = screen_bounds;
 
     [window_handle_ makeKeyAndVisible];
-    notifyShow();
+    handleWindowShown();
   }
 
   void WindowIOS::hide() {
     if (window_handle_ && parent_view_ == nullptr) {
       window_handle_.hidden = YES;
-      notifyHide();
+      handleWindowHidden();
     } else if (parent_view_) {
       view_.hidden = YES;
-      notifyHide();
+      handleWindowHidden();
     }
   }
 
